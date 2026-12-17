@@ -184,6 +184,7 @@ export function usePatchSessionLog() {
       actualReps?: number;
       actualWeight?: number;
       actualDurationSeconds?: number;
+      actualPace?: string;
       setTimings?: SetTiming[];
     }) =>
       (

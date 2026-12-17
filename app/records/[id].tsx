@@ -1,10 +1,14 @@
 import { ChevronDown, ChevronLeft, ChevronUp, Pencil } from "lucide-react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ScreenBackground } from "../../components/ScreenBackground";
+import { NumberStepper } from "../../components/ui/NumberStepper";
 import { PressableScale } from "../../components/ui/PressableScale";
+import { PrimaryButton } from "../../components/ui/PrimaryButton";
+import { QuietButton } from "../../components/ui/QuietButton";
 import { isBodyweightExercise } from "../../constants/exercises";
 import { SCREEN_HORIZONTAL_MARGIN } from "../../constants/layout";
 import { colors, radius, space, type } from "../../constants/theme";
@@ -12,11 +16,13 @@ import { appAlert } from "../../lib/alert";
 import { formatExerciseName, isCardioExercise, useExerciseMap } from "../../hooks/api/useExercises";
 import { formatSetSeconds0 } from "../../lib/format/duration";
 import { hasLogRecord } from "../../lib/session/logRecord";
+import { RecordDraft, buildRecordEditPayload, canEditRecords, toRecordDraft } from "../../lib/session/recordEdit";
 import {
   ApiSessionDetail,
   ApiSessionLogDetail,
   useDeleteSession,
   usePatchSession,
+  usePatchSessionLog,
   useSession,
 } from "../../hooks/api/useSessions";
 
@@ -49,6 +55,8 @@ export default function SessionRecordScreen() {
   const exerciseMap = useExerciseMap();
   const patchSession = usePatchSession();
   const deleteSession = useDeleteSession();
+  const patchSessionLog = usePatchSessionLog();
+  const queryClient = useQueryClient();
 
   const logs = session
     ? session.logs.slice().sort((a, b) => a.sortOrder - b.sortOrder)
@@ -98,6 +106,25 @@ export default function SessionRecordScreen() {
     ]);
   };
 
+  const editable = canEditRecords(session);
+
+  const handleSaveRecord = async (
+    logId: string,
+    payload: NonNullable<ReturnType<typeof buildRecordEditPayload>>,
+  ) => {
+    try {
+      await patchSessionLog.mutateAsync({ sessionId: session.id, logId, ...payload });
+      // 기록은 홈·기록·리포트 집계에 모두 쓰이므로 전부 다시 읽는다.
+      await queryClient.invalidateQueries();
+      return true;
+    } catch (error) {
+      // 서버가 거절한 이유(400의 error 필드)가 있으면 그대로 보여준다.
+      const reason = (error as { response?: { data?: { error?: string } } })?.response?.data?.error;
+      appAlert(reason ?? "기록 수정에 실패했어요. 다시 시도해주세요.");
+      return false;
+    }
+  };
+
   return (
     <ScreenBackground>
       <SafeAreaView style={styles.safeArea} edges={["top"]}>
@@ -123,6 +150,8 @@ export default function SessionRecordScreen() {
         <ScrollView
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
+          automaticallyAdjustKeyboardInsets
+          keyboardShouldPersistTaps="handled"
         >
           <Text style={styles.date}>{formatFullKoreanDate(session.date)}</Text>
 
@@ -162,6 +191,9 @@ export default function SessionRecordScreen() {
                   isCardio={isCardioExercise(exercise)}
                   expanded={expandedId === log.id}
                   onToggle={() => setExpandedId((prev) => (prev === log.id ? null : log.id))}
+                  editable={editable}
+                  saving={patchSessionLog.isPending}
+                  onSave={(payload) => handleSaveRecord(log.id, payload)}
                 />
               );
             })}
@@ -185,9 +217,29 @@ type ExerciseAccordionProps = {
   isCardio: boolean;
   expanded: boolean;
   onToggle: () => void;
+  editable: boolean;
+  saving: boolean;
+  onSave: (payload: NonNullable<ReturnType<typeof buildRecordEditPayload>>) => Promise<boolean>;
 };
 
-function ExerciseAccordion({ log, exerciseName, isBodyweight, isCardio, expanded, onToggle }: ExerciseAccordionProps) {
+function ExerciseAccordion({ log, exerciseName, isBodyweight, isCardio, expanded, onToggle, editable, saving, onSave }: ExerciseAccordionProps) {
+  // 수정 중일 때만 값이 있다.
+  const [draft, setDraft] = useState<RecordDraft | null>(null);
+  const payload = draft ? buildRecordEditPayload(log, draft, isCardio, isBodyweight) : null;
+  const stepper = (field: keyof RecordDraft, label: string, unit: string, step: number) => (
+    <NumberStepper
+      label={label}
+      unit={unit}
+      value={draft![field]}
+      onStep={(delta) =>
+        setDraft((prev) => prev && { ...prev, [field]: String(Math.max(0, (Number(prev[field]) || 0) + delta * step)) })
+      }
+      onChangeText={(value) => setDraft((prev) => prev && { ...prev, [field]: value })}
+    />
+  );
+  const handleSave = async () => {
+    if (payload && (await onSave(payload))) setDraft(null);
+  };
   // 유산소는 시간(초)·페이스 기준으로 표기하고, 근력은 기존 세트×회×kg 표기를 그대로 쓴다.
   const targetMinutes = Math.round((log.targetDurationSeconds ?? 0) / 60);
   const actualSeconds = log.actualDurationSeconds ?? 0;
@@ -250,6 +302,26 @@ function ExerciseAccordion({ log, exerciseName, isBodyweight, isCardio, expanded
                     세트 {timing.setIndex + 1} · {formatSetSeconds(timing.startedAt, timing.endedAt)}
                   </Text>
                 ))}
+            </View>
+          )}
+          {editable && !draft && (
+            <QuietButton variant="text" title="기록 수정" onPress={() => setDraft(toRecordDraft(log))} />
+          )}
+          {draft && (
+            <View style={styles.editBody}>
+              {isCardio ? (
+                stepper("minutes", "시간", "분", 1)
+              ) : (
+                <>
+                  {stepper("sets", "세트", "세트", 1)}
+                  {stepper("reps", "횟수", "회", 1)}
+                  {!isBodyweight && stepper("weight", "무게", "kg", 5)}
+                </>
+              )}
+              <View style={styles.editButtons}>
+                <QuietButton title="취소" onPress={() => setDraft(null)} style={styles.editButton} />
+                <PrimaryButton title="저장" onPress={handleSave} disabled={!payload || saving} style={styles.editButton} />
+              </View>
             </View>
           )}
         </View>
@@ -384,6 +456,16 @@ const styles = StyleSheet.create({
   detailLine: {
     color: colors.text2,
     fontSize: 13,
+  },
+  editBody: {
+    gap: space.s12,
+  },
+  editButtons: {
+    flexDirection: "row",
+    gap: space.s8,
+  },
+  editButton: {
+    flex: 1,
   },
   timingRow: {
     flexDirection: "row",
