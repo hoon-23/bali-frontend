@@ -11,6 +11,7 @@
 | [0003](./0003-store-upload-via-transporter.md) | 스토어 업로드는 EAS 자동 제출 대신 Transporter | 채택됨 | 2026-10-01 |
 | [0004](./0004-live-activity-native-engine.md) | Live Activity 상태 계산을 네이티브 엔진 한 곳에 둠 | 채택됨 | 2026-10-18 |
 | [0005](./0005-secrets-in-env-and-eas.md) | 비밀값은 .env와 EAS 환경변수에만 둔다 | 채택됨 | 2026-08-27 |
+| [0006](./0006-naver-login-authorization-code.md) | 네이버 로그인은 인가 코드 방식, 교환은 서버 | 채택됨 | 2026-12-17 |
 
 0001~0005는 2026-11-24에 이미 내려진 결정을 소급해서 정리한 것입니다. 번호는 작성 순서이고 결정일과 무관합니다.
 

@@ -25,7 +25,7 @@
 | 클라이언트 상태 | Zustand |
 | 애니메이션/UI | Reanimated, Gesture Handler, SVG |
 | 네이티브 | Swift 로컬 Expo 모듈(Live Activity), 위젯 확장 |
-| 인증/보안 | 소셜 로그인 SDK 4종, expo-secure-store |
+| 인증/보안 | 소셜 로그인 4종(SDK 3종 + 네이버는 브라우저 인가 코드 방식), expo-secure-store |
 | 테스트/CI | jest 단위 테스트, GitHub Actions(타입 체크 + 테스트) |
 | 배포 | EAS Build, Transporter 업로드, EAS Update(OTA) |
 
