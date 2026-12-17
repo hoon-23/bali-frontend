@@ -40,7 +40,7 @@
 - 모든 요청은 `lib/api/client.ts`의 Axios 인스턴스를 거칩니다. 요청마다 액세스 토큰을 붙이고, 만료되면 리프레시 토큰으로 한 번만 갱신한 뒤 재시도합니다(동시 요청은 갱신 하나를 공유).
 - 액세스 토큰은 메모리(Zustand), 리프레시 토큰은 `expo-secure-store`에 둡니다.
 - 서버 주소는 `EXPO_PUBLIC_API_BASE_URL`로 정합니다. 개발 빌드에서는 Metro 호스트를 따라가고, 릴리스 빌드에서 값이 없으면 일부러 실패합니다.
-- 로그인은 Google · Kakao · Naver · Apple 4종이며 각 SDK의 토큰을 서버에 보내 앱 토큰으로 교환합니다.
+- 로그인은 Google · Kakao · Naver · Apple 4종입니다. Google · Kakao · Apple은 각 SDK의 토큰을, Naver는 브라우저 로그인으로 받은 인가 코드를 서버에 보내 앱 토큰으로 교환합니다([ADR-0006](./adr/0006-naver-login-authorization-code.md)).
 - 집계(주간·월간 리포트, 경험치)는 서버가 계산하고 앱은 표시만 합니다.
 - 푸시 토큰은 로그인 상태로 앱에 들어올 때마다 서버에 등록합니다(서버는 토큰 기준 upsert).
 

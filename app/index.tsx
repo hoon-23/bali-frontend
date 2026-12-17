@@ -4,8 +4,8 @@ import { useRouter } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { login as kakaoLogin } from "@react-native-seoul/kakao-login";
-import NaverLogin from "@react-native-seoul/naver-login";
 import { apiClient } from "../lib/api/client";
+import { NAVER_APP_CALLBACK, buildNaverAuthorizeUrl, parseNaverCallback } from "../lib/auth/naverOAuth";
 import { LAST_LOGIN_PROVIDER_KEY } from "../lib/auth/lastLoginProvider";
 import { useAuthStore } from "../store/authStore";
 import { setRefreshToken } from "../lib/auth/tokenStorage";
@@ -51,13 +51,18 @@ export default function LoginScreen() {
     });
   }, []);
 
-  const finishLogin = async (provider: SocialProvider["id"], token: string, authorizationCode?: string) => {
+  const finishLogin = async (
+    provider: SocialProvider["id"],
+    token: string,
+    extra: { authorizationCode?: string; state?: string } = {},
+  ) => {
     // 백엔드 AuthProvider enum(GOOGLE/APPLE/...)은 대문자 고정이라 맞춰서 보낸다.
     // authorizationCode는 Apple 전용(탈퇴 시 토큰 revoke용)이고 1회용·약 5분 유효라 로그인 요청에 바로 실어 보낸다.
+    // state는 네이버 전용이다. 있으면 서버가 token을 인가 코드로 보고 직접 교환한다.
     const { data } = await apiClient.post("/api/v1/auth/login", {
       provider: provider.toUpperCase(),
       token,
-      ...(authorizationCode ? { authorizationCode } : {}),
+      ...extra,
     });
     setAccessToken(data.accessToken);
     await setRefreshToken(data.refreshToken);
@@ -104,7 +109,7 @@ export default function LoginScreen() {
         ],
       });
       if (!credential.identityToken) throw new Error("Apple 로그인에서 identityToken을 받지 못했습니다.");
-      await finishLogin("apple", credential.identityToken, credential.authorizationCode ?? undefined);
+      await finishLogin("apple", credential.identityToken, { authorizationCode: credential.authorizationCode ?? undefined });
     } catch (error: any) {
       console.error("[apple-login]", error?.code, error?.message, error?.response?.status, error?.response?.data);
       if (error?.code !== "ERR_REQUEST_CANCELED") {
@@ -134,18 +139,24 @@ export default function LoginScreen() {
   const handleNaverLogin = async () => {
     setLoggingIn(true);
     try {
-      const response = await NaverLogin.login();
-      if (!response.isSuccess || !response.successResponse) {
-        console.error("[naver-login] failureResponse", JSON.stringify(response.failureResponse));
-        // 사용자가 직접 취소한 경우엔 실패 알림을 띄우지 않는다.
-        if (!response.failureResponse?.isCancel) {
-          appAlert("로그인 실패", "Naver 로그인 중 문제가 발생했습니다. 다시 시도해주세요.");
-        }
-        return;
-      }
-      await finishLogin("naver", response.successResponse.accessToken);
+      const clientId = process.env.EXPO_PUBLIC_NAVER_CONSUMER_KEY;
+      if (!clientId) throw new Error("EXPO_PUBLIC_NAVER_CONSUMER_KEY가 설정되지 않았습니다.");
+      // 네이티브 모듈은 다른 로그인과 동일하게 버튼을 누른 시점에만 로드한다.
+      const WebBrowser: typeof import("expo-web-browser") = require("expo-web-browser");
+      const Crypto: typeof import("expo-crypto") = require("expo-crypto");
+      const state = Crypto.randomUUID();
+      // 브라우저 쿠키를 공유하지 않아야 로그아웃 뒤 다른 네이버 계정으로 바꿔 로그인할 수 있다.
+      const result = await WebBrowser.openAuthSessionAsync(buildNaverAuthorizeUrl(clientId, state), NAVER_APP_CALLBACK, {
+        preferEphemeralSession: true,
+      });
+      // 사용자가 창을 닫은 경우엔 실패 알림을 띄우지 않는다.
+      if (result.type !== "success") return;
+      const callback = parseNaverCallback(result.url, state);
+      if (callback.type === "cancel") return;
+      if (callback.type === "error") throw new Error(`네이버 콜백 실패: ${callback.reason}`);
+      await finishLogin("naver", callback.code, { state });
     } catch (error: any) {
-      console.error("[naver-login]", error?.code, error?.message, error?.response?.status, error?.response?.data);
+      console.error("[naver-login]", error?.message, error?.response?.status, error?.response?.data);
       appAlert("로그인 실패", "Naver 로그인 중 문제가 발생했습니다. 다시 시도해주세요.");
     } finally {
       setLoggingIn(false);
