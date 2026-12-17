@@ -57,6 +57,9 @@ function sync(force = false) {
   // 그래서 내보내기 전에 항상 위젯 변경부터 가져온다.
   adoptWidgetChanges();
   const planJson = takePlanJson();
+  // plan을 지우면 네이티브의 rev가 1부터 다시 시작한다. 기억해 둔 번호도 같이 버려야 다음 운동의
+  // 잠금화면 변경을 "이미 본 것"으로 오해해 무시하고 덮어쓰지 않는다.
+  if (planJson === null) lastAdoptedRev = 0;
   const key = planJson ?? "null";
   if (!force && key === lastKey) return;
   lastKey = key;
@@ -100,13 +103,14 @@ function adoptWidgetChanges() {
     return;
   }
   if (!plan || plan.updatedBy !== "widget" || (plan.rev ?? 0) <= lastAdoptedRev) return;
-  lastAdoptedRev = plan.rev ?? 0;
 
   const state = useWorkoutSessionStore.getState();
   if (!plan.sessionId || plan.sessionId !== state.sessionId) {
     liveActivity.appendDebugLog(`위젯 변경 무시: 세션 불일치(plan=${plan.sessionId})`);
     return;
   }
+  // 내 세션의 변경을 실제로 반영할 때만 번호를 기억한다.
+  lastAdoptedRev = plan.rev ?? 0;
   const before = new Map(state.logs.map((log) => [log.id, log]));
   // 통째로 바꾸지 않고 종목별로 합친다 — 앱에서 방금 끝낸 세트가 있어도 잃지 않는다.
   state.adoptPlanLogs(mergeLogs(state.logs, plan.logs), plan.expandedId ?? null);

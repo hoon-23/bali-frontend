@@ -36,6 +36,7 @@ import {
   isCardioExercise,
   useExerciseMap,
   useExercises,
+  useRefetchMissingExercises,
 } from "../../hooks/api/useExercises";
 import { isEmptyFinishedSession } from "../../lib/session/logRecord";
 import { useInProgressSessionId } from "../../hooks/api/useInProgressSession";
@@ -140,6 +141,7 @@ export default function TemplatesScreen() {
         return exercise ? isCardioExercise(exercise) : null;
       })
   );
+  useRefetchMissingExercises(pastSessions.flatMap((session) => session.logs.map((log) => log.exerciseId)));
 
   const handleEndReached = () => {
     if (hasNextPage && !isFetchingNextPage) {

@@ -6,7 +6,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
-import NaverLogin from "@react-native-seoul/naver-login";
 import { useAuthStore } from "../store/authStore";
 import { getRefreshToken } from "../lib/auth/tokenStorage";
 import { refreshAccessToken } from "../lib/api/client";
@@ -35,17 +34,6 @@ const queryClient = new QueryClient({
 // Google 로그인은 최상단에서 import/configure하면 네이티브 모듈을 즉시 바인딩하려 시도해서,
 // 이 모듈이 없는 런타임(Expo Go 등)에서는 앱 자체가 부팅 중 크래시한다 — Apple 로그인과
 // 동일하게 app/index.tsx의 버튼 핸들러 안에서만 지연 로딩 + configure한다.
-// consumerKey/Secret은 실제 시크릿이라 소스에 직접 두지 않고 .env(git 미추적)로 주입한다.
-// .env.example 참고, 로컬은 .env, 클라우드 빌드는 EAS 환경변수에서 가져온다.
-if (!process.env.EXPO_PUBLIC_NAVER_CONSUMER_KEY || !process.env.EXPO_PUBLIC_NAVER_CONSUMER_SECRET) {
-  throw new Error("EXPO_PUBLIC_NAVER_CONSUMER_KEY/SECRET이 설정되지 않았습니다. .env.example을 참고하세요.");
-}
-NaverLogin.initialize({
-  appName: "Swayt",
-  consumerKey: process.env.EXPO_PUBLIC_NAVER_CONSUMER_KEY,
-  consumerSecret: process.env.EXPO_PUBLIC_NAVER_CONSUMER_SECRET,
-  serviceUrlSchemeIOS: "com.younghoon.swayt",
-});
 
 // 네이티브 스플래시를 hide()(fade:false)로 즉시 걷어도, iOS가 풀블리드 런치 이미지를
 // 내부적으로 걷어내는 전환 자체에 옵션과 무관하게 2~3초짜리 크로스페이드 잔상이 남는다

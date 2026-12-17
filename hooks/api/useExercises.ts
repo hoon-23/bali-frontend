@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "../../lib/api/client";
 import { ExerciseEquipment, ExerciseMuscleGroup } from "../../constants/exercises";
@@ -49,6 +49,19 @@ export function useExercises() {
 export function useExerciseMap() {
   const { data } = useExercises();
   return useMemo(() => new Map((data ?? []).map((exercise) => [exercise.id, exercise])), [data]);
+}
+
+// 기록이 가리키는 종목이 받아 둔 목록에 없으면(앱을 켠 직후의 실패·오래된 목록) 목록을 다시 받는다.
+// 빠진 id 조합이 바뀔 때만 다시 받아서, 끝내 없는 종목이어도 반복 요청하지 않는다.
+export function useRefetchMissingExercises(exerciseIds: string[]) {
+  const { data, isError, refetch } = useExercises();
+  const known = new Set((data ?? []).map((exercise) => exercise.id));
+  const missing = data || isError ? exerciseIds.filter((id) => !known.has(id)) : [];
+  const missingKey = [...new Set(missing)].sort().join(",");
+
+  useEffect(() => {
+    if (missingKey) refetch();
+  }, [missingKey, refetch]);
 }
 
 export type CreateExercisePayload = {

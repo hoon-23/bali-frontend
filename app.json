@@ -2,7 +2,7 @@
   "expo": {
     "name": "Swayt",
     "slug": "bali-frontend",
-    "version": "1.6.0",
+    "version": "1.6.1",
     "runtimeVersion": {
       "policy": "appVersion"
     },
@@ -11,7 +11,7 @@
       "checkAutomatically": "ON_LOAD",
       "fallbackToCacheTimeout": 0
     },
-    "scheme": "bali-frontend",
+    "scheme": ["bali-frontend", "com.younghoon.swayt"],
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -99,12 +99,6 @@
         }
       ],
       [
-        "@react-native-seoul/naver-login",
-        {
-          "urlScheme": "com.younghoon.swayt"
-        }
-      ],
-      [
         "expo-splash-screen",
         {
           "image": "./assets/splash-background.png",
@@ -120,7 +114,8 @@
         }
       ],
       "@bacons/apple-targets",
-      "expo-font"
+      "expo-font",
+      "expo-web-browser"
     ],
     "extra": {
       "router": {},
