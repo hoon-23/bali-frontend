@@ -13,7 +13,13 @@ import { isBodyweightExercise } from "../../constants/exercises";
 import { SCREEN_HORIZONTAL_MARGIN } from "../../constants/layout";
 import { colors, radius, space, type } from "../../constants/theme";
 import { appAlert } from "../../lib/alert";
-import { formatExerciseName, isCardioExercise, useExerciseMap } from "../../hooks/api/useExercises";
+import {
+  formatExerciseName,
+  isCardioExercise,
+  useExerciseMap,
+  useExercises,
+  useRefetchMissingExercises,
+} from "../../hooks/api/useExercises";
 import { formatSetSeconds0 } from "../../lib/format/duration";
 import { hasLogRecord } from "../../lib/session/logRecord";
 import { RecordDraft, buildRecordEditPayload, canEditRecords, toRecordDraft } from "../../lib/session/recordEdit";
@@ -53,6 +59,8 @@ export default function SessionRecordScreen() {
   const router = useRouter();
   const { data: session } = useSession(id);
   const exerciseMap = useExerciseMap();
+  const { isPending: exercisesPending } = useExercises();
+  useRefetchMissingExercises(session?.logs.map((log) => log.exerciseId) ?? []);
   const patchSession = usePatchSession();
   const deleteSession = useDeleteSession();
   const patchSessionLog = usePatchSessionLog();
@@ -186,12 +194,14 @@ export default function SessionRecordScreen() {
                 <ExerciseAccordion
                   key={log.id}
                   log={log}
-                  exerciseName={exercise ? formatExerciseName(exercise) : "알 수 없는 운동"}
+                  exerciseName={
+                    exercise ? formatExerciseName(exercise) : exercisesPending ? "불러오는 중…" : "알 수 없는 운동"
+                  }
                   isBodyweight={isBodyweightExercise(exercise)}
                   isCardio={isCardioExercise(exercise)}
                   expanded={expandedId === log.id}
                   onToggle={() => setExpandedId((prev) => (prev === log.id ? null : log.id))}
-                  editable={editable}
+                  editable={editable && !!exercise}
                   saving={patchSessionLog.isPending}
                   onSave={(payload) => handleSaveRecord(log.id, payload)}
                 />
