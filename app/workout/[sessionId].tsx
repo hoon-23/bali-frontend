@@ -586,9 +586,15 @@ export default function WorkoutSessionScreen() {
         </PressableScale>
       </View>
 
-      {/* 패널과 목록을 함께 스크롤한다 — 작은 화면이나 큰 글자 설정에서도 "운동 종료"가 밀려나지 않고,
-          무게를 입력할 때 키보드가 입력란을 가리지 않는다. */}
-      <ScrollView contentContainerStyle={styles.listContent} automaticallyAdjustKeyboardInsets {...keyboardScrollProps}>
+      {/* 위쪽 패널은 고정하고 운동 목록만 스크롤한다. 작은 화면이나 큰 글자 설정에서 패널이 다 안 들어가면
+          패널도 그 안에서 스크롤돼 "운동 종료"가 밀려나지 않는다. */}
+      <ScrollView
+        style={styles.panelScroll}
+        contentContainerStyle={styles.panelContent}
+        alwaysBounceVertical={false}
+        automaticallyAdjustKeyboardInsets
+        {...keyboardScrollProps}
+      >
       {activeLog && (
         <ActiveExercisePanel
           key={activeLog.id}
@@ -608,6 +614,9 @@ export default function WorkoutSessionScreen() {
           onResume={() => handleResumeLog(activeLog)}
         />
       )}
+      </ScrollView>
+
+      <View style={styles.listSection}>
         <View style={styles.listHeaderRow}>
           <AppText style={styles.sectionTitle}>운동 목록</AppText>
           {isRealSession && (
@@ -622,6 +631,7 @@ export default function WorkoutSessionScreen() {
             </PressableScale>
           )}
         </View>
+        <ScrollView style={styles.list} contentContainerStyle={styles.listContent} {...keyboardScrollProps}>
         {sortedLogs.map((log) => {
           const active = log.id === activeLog?.id;
           const isCardio = isCardioExercise(exerciseMap.get(log.exerciseId));
@@ -650,7 +660,8 @@ export default function WorkoutSessionScreen() {
             </PressableScale>
           );
         })}
-      </ScrollView>
+        </ScrollView>
+      </View>
 
       {/* 모든 운동이 완료되기 전엔 톤 다운(색만 바꾸고 크기/위치는 고정) — 눌러서 일찍 종료하는 건 계속 가능 */}
       <Animated.View
@@ -1256,9 +1267,24 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     fontVariant: ["tabular-nums"],
   },
-  listContent: {
+  panelScroll: {
+    flexGrow: 0,
+    flexShrink: 1,
+  },
+  panelContent: {
     paddingHorizontal: SCREEN_HORIZONTAL_MARGIN,
     paddingTop: space.s20,
+  },
+  // 패널이 커져도 목록이 두세 줄은 보이게 최소 높이를 둔다.
+  listSection: {
+    flex: 1,
+    minHeight: 180,
+    paddingHorizontal: SCREEN_HORIZONTAL_MARGIN,
+  },
+  list: {
+    flex: 1,
+  },
+  listContent: {
     paddingBottom: space.s12,
   },
   listHeaderRow: {
